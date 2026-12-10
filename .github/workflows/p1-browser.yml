@@ -21,7 +21,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npm install --no-save --no-package-lock playwright@1.55.1
       - run: npx playwright install --with-deps chromium
       - run: node scripts/bench_interactions.cjs
       - run: node scripts/audit_motion.cjs
