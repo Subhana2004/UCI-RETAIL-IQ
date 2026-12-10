@@ -1,0 +1,27 @@
+name: P2 functional verification
+on:
+  push:
+    paths:
+      - 'app.js'
+      - 'index.html'
+      - 'engine.js'
+      - 'analytics-worker.js'
+      - 'data.js'
+      - 'scripts/audit_functional.cjs'
+      - 'scripts/test_functional_browser.cjs'
+      - '.github/workflows/p2-functional.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  functional:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node scripts/audit_functional.cjs
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test_functional_browser.cjs
