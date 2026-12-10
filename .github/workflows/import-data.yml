@@ -1,0 +1,31 @@
+name: Import complete UCI dataset
+on:
+  push:
+    paths:
+      - '.github/workflows/import-data.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas==2.2.3 openpyxl==3.1.5
+      - name: Fetch and verify source, produce browser data
+        run: |
+          mkdir -p data/raw
+          curl --fail --location --retry 3 'https://archive.ics.uci.edu/static/public/352/online+retail.zip' -o data/raw/online-retail.zip
+          python scripts/build_data.py data/raw/online-retail.zip
+      - name: Commit full raw archive and derived data
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/raw/online-retail.zip data.js
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Import verified complete UCI dataset and derived analytics'
+          git pull --rebase origin main
+          git push origin HEAD:main
