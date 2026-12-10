@@ -1,0 +1,25 @@
+name: P1 interaction browser checks
+on:
+  push:
+    paths:
+      - 'app.js'
+      - 'index.html'
+      - 'engine.js'
+      - 'analytics-worker.js'
+      - 'scripts/bench_interactions.cjs'
+      - '.github/workflows/p1-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/bench_interactions.cjs
