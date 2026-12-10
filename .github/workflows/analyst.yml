@@ -1,0 +1,26 @@
+name: Analyst dashboard verification
+on:
+  push:
+    paths:
+      - 'analyst-charts.js'
+      - 'app.js'
+      - 'index.html'
+      - 'engine.js'
+      - 'scripts/build_hourly.cjs'
+      - 'scripts/build_site.cjs'
+      - 'scripts/test_analyst.cjs'
+      - '.github/workflows/analyst.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test_analyst.cjs
