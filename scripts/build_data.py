@@ -1,6 +1,7 @@
 import pandas as pd, json, sys, zipfile, io, hashlib
 from pathlib import Path
 p=Path(sys.argv[1]); out=Path(__file__).resolve().parent.parent
+assert hashlib.sha256(p.read_bytes()).hexdigest()=='f5385cbb54ebebf7196389109c6b0621faab0c304e3702548165e71c84aede8b', 'Archive differs from verified source'
 with zipfile.ZipFile(p) as z:
     raw=z.read(next(n for n in z.namelist() if n.endswith('.xlsx')))
 assert hashlib.sha256(raw).hexdigest()=='43465a06f2ccf7c8b5bd2892bc7defb52f97487934fe93b16ae4c3936424676d', 'Workbook differs from supplied source'

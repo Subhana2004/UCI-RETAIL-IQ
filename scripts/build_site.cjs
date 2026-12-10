@@ -12,7 +12,7 @@ assert.equal(D.raw,541909);assert.equal(lines.length,308383);assert.equal(orders
 assert.equal(scope.orders,19960);assert.equal(scope.customers.length,4338);
 assert(Math.abs(scope.gross-10666684.544)<0.001);assert(Math.abs(scope.refund-896812.49)<0.001);
 const snapshot='window.RETAIL_SNAPSHOT='+JSON.stringify({meta,scope})+';\n';
-fs.mkdirSync(out,{recursive:true});
+fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
 for(const name of ['index.html','app.js','engine.js','analytics-worker.js','analyst-charts.js'])fs.copyFileSync(path.join(root,name),path.join(out,name));
 fs.writeFileSync(path.join(out,'snapshot.js'),snapshot);
 fs.writeFileSync(path.join(out,'data.js'),'window.RETAIL_DATA='+JSON.stringify(D)+';\n');

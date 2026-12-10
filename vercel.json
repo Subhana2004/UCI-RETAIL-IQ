@@ -32,7 +32,7 @@
       ]
     },
     {
-      "source": "/(data.js|snapshot.js|app.js|engine.js|analytics-worker.js)",
+      "source": "/(data.js|snapshot.js|app.js|engine.js|analytics-worker.js|analyst-charts.js)",
       "headers": [
         {
           "key": "Cache-Control",
