@@ -1,0 +1,25 @@
+name: P4 accessibility verification
+on:
+  push:
+    paths:
+      - 'app.js'
+      - 'index.html'
+      - 'engine.js'
+      - 'analytics-worker.js'
+      - 'data.js'
+      - 'scripts/test_accessibility.cjs'
+      - '.github/workflows/p4-accessibility.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  accessibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --no-package-lock playwright@1.51.1 axe-core@4.10.3
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test_accessibility.cjs
