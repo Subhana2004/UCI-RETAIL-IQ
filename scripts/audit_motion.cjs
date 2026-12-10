@@ -1,0 +1,29 @@
+'use strict';
+// P1.7: isolate motion from P1.0 computational improvements. Lab-only results.
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path'),cp=require('node:child_process');
+const root=path.resolve(__dirname,'..'),out=path.join(root,'public'),baseline='c2ee3008b887cb7b420376d9b24d62cff91ae89d';
+if(!fs.existsSync(path.join(out,'snapshot.js')))cp.execFileSync(process.execPath,[path.join(root,'scripts/build_site.cjs')],{stdio:'inherit'});
+const old=Object.fromEntries(['index.html','app.js'].map(n=>[n,cp.execFileSync('git',['show',baseline+':'+n],{cwd:root,maxBuffer:2e6})]));
+const headers=JSON.parse(fs.readFileSync(path.join(root,'vercel.json'))).headers[0].headers;
+const server=http.createServer((req,res)=>{const parts=new URL(req.url,'http://localhost').pathname.split('/').filter(Boolean),version=parts.shift(),file=parts.join('/')||'index.html';if(!['before','after'].includes(version)||!['index.html','app.js','engine.js','snapshot.js','analytics-worker.js','data.js'].includes(file)){res.writeHead(404).end();return}for(const h of headers)res.setHeader(h.key,h.value);res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':'text/html');res.end(version==='before'&&old[file]?old[file]:fs.readFileSync(path.join(out,file)))});
+async function waitFor(page,predicate,arg){const end=Date.now()+20000;while(Date.now()<end){if(await page.evaluate(predicate,arg))return;await new Promise(r=>setTimeout(r,30))}throw Error('Timed out: '+predicate)}
+const q=(x,p)=>{if(!x.length)return null;const s=[...x].sort((a,b)=>a-b),i=(s.length-1)*p,l=Math.floor(i);return +(s[l]+(s[Math.ceil(i)]-s[l])*(i-l)).toFixed(2)};
+const stats=x=>({n:x.length,medianMs:q(x,.5),p95Ms:q(x,.95),maxMs:q(x,1)});
+async function run(browser,origin,fixture,version){const ctx=await browser.newContext({viewport:fixture.viewport,isMobile:fixture.mobile,hasTouch:fixture.mobile,deviceScaleFactor:fixture.mobile?2:1});await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));try{
+await page.addInitScript(()=>{window.__auditClicks=[];document.addEventListener('click',e=>{if(!e.target.closest('[data-tab],[data-trend]'))return;const start=performance.now();requestAnimationFrame(()=>requestAnimationFrame(()=>window.__auditClicks.push(performance.now()-start)))},true)});
+const cdp=await ctx.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:fixture.cpu});await page.goto(origin+'/'+version+'/');await waitFor(page,()=>!!document.querySelector('.metric strong'));
+const exact=await page.locator('.metric strong').first().textContent();assert.equal(exact,'£9,769,872');
+async function click(sel){const n=await page.evaluate(()=>window.__auditClicks.length);await page.locator(sel).click();await waitFor(page,n=>window.__auditClicks.length>n,n);return await page.evaluate(()=>window.__auditClicks.at(-1))}
+async function workload(reps){for(let i=0;i<reps;i++){await click('[data-trend="net"]');await click('[data-trend="gross"]');for(const tab of ['products','customers','returns','quality','overview'])await click('[data-tab="'+tab+'"]')}}
+async function settled(){if(version==='after')await waitFor(page,()=>{const s=window.retailPerformance.motion();return s.activeAnimations===0&&!s.pendingCounterFrame&&s.activeCounters===0});await page.waitForTimeout(300)}
+async function heap(){await settled();await cdp.send('HeapProfiler.collectGarbage');const h=await cdp.send('Runtime.getHeapUsage'),d=await cdp.send('Memory.getDOMCounters');return {heapBytes:h.usedSize,nodes:d.nodes,documents:d.documents,listeners:d.jsEventListeners}}
+await workload(2);const warm=await heap();
+const chart=[],tab=[],frames=[];for(let i=0;i<10;i++){const mode=i%2?'gross':'net';const intervals=page.evaluate(()=>new Promise(resolve=>{const stamps=[];const start=performance.now();function sample(t){stamps.push(t);if(t-start<400)requestAnimationFrame(sample);else resolve(stamps.slice(1).map((v,i)=>v-stamps[i]))}requestAnimationFrame(sample)}));chart.push(await click('[data-trend="'+mode+'"]'));frames.push(...await intervals)}
+for(let i=0;i<4;i++)for(const name of ['products','customers','returns','quality','overview'])tab.push(await click('[data-tab="'+name+'"]'));
+const middle=await heap();await workload(6);const end=await heap();
+assert.equal(await page.locator('.metric strong').first().textContent(),exact);assert.deepEqual(errors,[]);
+const motion=version==='after'?await page.evaluate(()=>window.retailPerformance.motion()):null;if(motion){assert.equal(motion.activeAnimations,0);assert.equal(motion.activeCounters,0);assert(!motion.pendingCounterFrame);assert(motion.peakAnimations<=motion.limit)}
+const result={fixture:fixture.name,version,chart:stats(chart),tabs:stats(tab),frameIntervals:{...stats(frames),over34ms:frames.filter(x=>x>34).length,over50ms:frames.filter(x=>x>50).length},heap:{warm,middle,end,retainedDeltaBytes:end.heapBytes-warm.heapBytes,nodeDelta:end.nodes-warm.nodes},motion,pageErrors:errors.length};
+console.log('P1_7_FIXTURE '+JSON.stringify(result));return result;
+}finally{await ctx.close()}}
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{browser=await chromium.launch({headless:true});const origin='http://127.0.0.1:'+server.address().port,results=[];for(const fixture of [{name:'mobile-4x',viewport:{width:390,height:844},mobile:true,cpu:4},{name:'desktop-1x',viewport:{width:1280,height:850},mobile:false,cpu:1}]){for(const version of ['before','after'])results.push(await run(browser,origin,fixture,version))}console.log('P1_7_AUDIT '+JSON.stringify(results))}finally{if(browser)await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});

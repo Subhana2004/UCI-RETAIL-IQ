@@ -7,6 +7,7 @@ on:
       - 'engine.js'
       - 'analytics-worker.js'
       - 'scripts/bench_interactions.cjs'
+      - 'scripts/audit_motion.cjs'
       - '.github/workflows/p1-browser.yml'
   workflow_dispatch:
 permissions:
@@ -14,7 +15,7 @@ permissions:
 jobs:
   chromium:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -23,3 +24,4 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: node scripts/bench_interactions.cjs
+      - run: node scripts/audit_motion.cjs
